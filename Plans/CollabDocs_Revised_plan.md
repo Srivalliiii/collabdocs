@@ -70,6 +70,8 @@ Your primary responsibility is ensuring that the system architecture, security a
 
 **Branch:** `setup/foundation`
 
+**Status:** Complete on `develop`. The original merge-to-`main` milestone is still open.
+
 | Sequence | Task |
 |---:|---|
 | 1 | Initialize Git repository |
@@ -91,6 +93,8 @@ Once completed, your teammate can clone the repository and begin development.
 
 **Branch:** `feature/core-schema`
 
+**Status:** Complete on `develop`. The Workspace, WorkspaceMember, Document, and DocumentVersion migrations were verified as applied in the configured PostgreSQL database. It contained no workspace rows requiring a membership backfill.
+
 | Sequence | Task                                        |
 | -------: | ------------------------------------------- |
 |        1 | Implement User model                        |
@@ -111,37 +115,64 @@ Merge the User model and WorkspaceMember dependencies incrementally rather than 
 ### First handoff — User and AuditLog schema
 
 - Start from the current integration branch, `develop`. This checkout uses root-level Django apps. Run `uv sync --locked`, `uv run python manage.py check`, and `uv run python manage.py migrate` against your local database. Use a fresh database if the old built-in Django User migrations were already applied.
-- The shared user model is `users.User`. Reference it with `settings.AUTH_USER_MODEL` in foreign keys. The next teammate PR is `feature/workspace-schema`, with a UUID Workspace, an owner foreign key using `CASCADE`, a name, an active flag, and a creation timestamp. Review it before adding the membership and document migrations.
+- The shared user model is `users.User`. Reference it with `settings.AUTH_USER_MODEL` in foreign keys. Workspace was merged from `feature/workspace-schema` through `feature/core-schema`. The applied schema preserves a 120-character name, `PROTECT` for owner deletion, and an optional description. The Overview specifies 255 characters and `CASCADE`. Confirm those assignment expectations before making any follow-up schema change.
 - `POST /api/users/` takes `first_name`, `last_name`, `email`, `phone`, and `password`. Use email and password as Basic Auth credentials in local Postman. Use HTTPS when sending Basic Auth credentials over a network. `GET /api/users/{id}/` is available to the account owner and Django staff. Use the authenticated `request.user` as the acting identity.
 - `audit_logs.AuditLog` stores the actor, action, model name, object ID, and timestamp. The retrieval endpoint also needs an agreed access policy and document-to-workspace scope. The schema is available now so the teammate can prepare the serializer and filter contract.
-- After Workspace merges, deliver WorkspaceMember, Document, the shared role permissions, and the atomic workspace creation service. Those are the next handoffs for the teammate’s Workspace, Comment, and Tag endpoints.
+- WorkspaceMember, Document, the shared role permissions, and the atomic workspace creation service are ready for the teammate’s Workspace, Comment, and Tag endpoints.
+
+### Post-Workspace implementation plan
+
+Start every feature branch from the latest `develop` before editing. Verify each branch, commit only its feature changes, then merge it back into `develop`. Treat the following as the dependency order. The audit signal and document lifecycle work can be developed in parallel once the Document schema exists, with the signal merged before document writes go live.
+
+| Merge order | Branch and owner | Status | Deliverable and exit check |
+|---|---|---|---|
+| 1 | `feature/workspace-schema` · Teammate | **Merged via core schema** | Workspace model, admin, and initial migration integrated. The applied field differences are recorded in the handoff above. |
+| 2 | `feature/core-schema` · You | **Complete** | Added WorkspaceMember, Document, and DocumentVersion, with membership and version uniqueness. Reviewed the migration SQL and verified migrations on both the configured PostgreSQL database and a fresh PostgreSQL database. |
+| 3 | `feature/auth-rbac` · You | **Complete** | Shared permissions, queryset scope, and atomic Workspace creation service are available. The PostgreSQL suite covers roles across workspaces, inactive workspace restrictions, staff isolation, and rollback. The teammate’s Workspace APIs still need to wire in these interfaces. |
+| 4 | `feature/membership` · You | Pending | Implement GET and POST membership routes. Verify role validation, isolation, and `409` on duplicate memberships, including concurrent inserts. |
+| 5 | `feature/audit-signals` · You | Pending | Register a synchronous Document `post_save` receiver. Record created or updated with the document creator as audit actor and verify rollback on failure. |
+| 6 | `feature/document-lifecycle` · You | Pending | Implement document creation, update, and ordered version history. Lock before allocating the next snapshot, verify immutability and rollback, and test concurrency in PostgreSQL. |
+| 7 | `feature/audit-api` · Teammate | Pending | Add read-only audit queries with actor and date filters. Verify workspace scoping and both document events in Postman. |
+| 8 | `feature/document-queries` · You | Pending | Add workspace-scoped document filters, title search, and statistics. Verify counts with multiple versions and comments. |
+
+#### Workspace role policy
+
+| Operation | Admin | Editor | Viewer |
+|---|---|---|---|
+| Read workspace, members, summary, documents, versions, stats, and comments | Yes | Yes | Yes |
+| Add members | Yes | No | No |
+| Create or update documents, attach tags, post comments or replies | Yes | Yes | No |
+| Read audit events for the workspace | Yes | No | No |
+
+- Every authenticated user can create a workspace and becomes its first admin. Workspace roles come from the membership row for that workspace. Django staff status grants access to Django Admin according to its permissions and does not grant a workspace role.
+- Inactive workspaces retain member reads and block mutations. Global tag creation has no workspace target. Confirm its policy separately from attaching tags to a document.
+- Scope list and detail querysets through `get_queryset()`, and use `get_object()` so detail actions apply object permissions. A caller outside the workspace receives a scoped `404` on detail routes, and a member without the required role receives `403`. For a create or attachment that takes a document or workspace ID, authorize that target before writing. Use `request.user` for identity. [DRF permissions](https://www.django-rest-framework.org/api-guide/permissions/) · [DRF generic view hooks](https://www.django-rest-framework.org/api-guide/generic-views/)
+- Test a user who is admin in one workspace and viewer in another, an unrelated authenticated user, anonymous access, an inactive workspace, spoofed actor fields, and attempts to pass a cross-workspace document or comment ID.
 
 ## Phase 3 — Authentication and RBAC
 
 **Branch:** `feature/auth-rbac`
 
-| Sequence | Task |
-|---:|---|
-| 1 | Configure DRF authentication |
-| 2 | Implement User APIs |
-| 3 | Implement shared workspace membership lookup |
-| 4 | Implement role-checking helper functions |
-| 5 | Implement reusable DRF permission classes |
-| 6 | Implement workspace-scoped QuerySet filtering |
-| 7 | Implement authentication tests |
-| 8 | Implement role-based permission tests |
-| 9 | Document permission interfaces for teammate |
+**Status:** Complete. User APIs and authentication were implemented in the first handoff. Shared workspace authorization and the creation service are implemented and tested. Workspace endpoint integration remains with the teammate.
 
-Provide your teammate with ready-to-use permission classes.
+Use these interfaces when implementing the workspace and collaboration APIs.
 
 ```python
-permission_classes = [
-    IsAuthenticated,
-    IsWorkspaceMember,
-]
+from common.permissions import IsWorkspaceMember, scope_to_workspaces
+from workspaces.models import Workspace
+
+# Inside the Workspace viewset:
+permission_classes = [IsWorkspaceMember]
+
+def get_queryset(self):
+    return scope_to_workspaces(
+        Workspace.objects.all(), self.request.user, workspace_lookup="pk"
+    )
 ```
 
-Your teammate should understand how to apply the permissions, but should not need to design the entire authorization mechanism.
+- Use `IsAuthenticated` for Workspace creation and call `create_workspace(owner=request.user, name=..., description=...)` from the serializer’s create method using validated fields. Keep owner and active state server-managed. Django Admin disallows Workspace creation and owner reassignment.
+- Use `IsWorkspaceMember` for member-readable routes, `CanEditWorkspace` for editor and admin writes, and `IsWorkspaceAdmin` for admin-only actions. The shared classes handle Workspace and objects with a direct `.workspace` relation.
+- For Document querysets, use the default `workspace_id` lookup. For Comment querysets, use `workspace_lookup="document__workspace_id"`. For creates and custom actions, resolve the target from a scoped queryset and call `self.check_object_permissions(request, workspace)` before the mutation.
 
 ## Phase 4 — Membership management
 
@@ -194,6 +225,18 @@ This is the most technically complex part of the project.
 | 9 | Hand over AuditLog retrieval requirements to teammate |
 
 Your teammate will implement the API for retrieving these records, not the mechanism responsible for generating them.
+
+### Checking audit records now and after the API ships
+
+The current database has the `AuditLog` table. The Document signal and retrieval API have yet to be implemented, so creating a user does not add a row.
+
+```bash
+uv run python manage.py shell -c 'from audit_logs.models import AuditLog; print("Total:", AuditLog.objects.count()); print(list(AuditLog.objects.order_by("-timestamp").values("timestamp", "action", "model_name", "object_id", "actor_id")[:10]))'
+```
+
+For the proposed read policy, scope records to documents in workspaces where the caller is an admin. `object_id` is a string, so match audit records with `model_name="Document"` against authorized document UUIDs cast to text in a database query. Exclude rows whose documents can no longer be resolved from the workspace API. A requirement to expose retained events for deleted documents would need durable workspace attribution and a separate access decision.
+
+Once both branches are merged, create a document as a workspace admin and update it, then call `GET /api/audit-logs/` as that admin in Postman. Check for exactly one `created` and one `updated` event for the document UUID. Verify that an editor can update the document without gaining audit read access and that logging rolls back if snapshot creation fails.
 
 ## Phase 7 — Advanced queries and optimization
 
@@ -266,6 +309,8 @@ Run migrations once the initial User model configuration and migrations are merg
 ## Phase 2 — Workspace model
 
 **Branch:** `feature/workspace-schema`
+
+**Status:** Complete and merged into `develop` through `feature/core-schema`.
 
 | Sequence | Task                                              | Difficulty |
 | -------: | ------------------------------------------------- | ---------- |
