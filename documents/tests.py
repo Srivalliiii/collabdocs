@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest import skipUnless
 from unittest.mock import patch
-
+from audit_logs.models import AuditLog
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, connections
 from django.test import TestCase, TransactionTestCase
@@ -69,11 +69,22 @@ class DocumentServiceTests(TestCase):
 
     def test_update_rolls_back_if_snapshot_fails(self):
         document = self.create_draft()
+        audit_rows = AuditLog.objects.filter(
+            model_name="Document",
+            object_id=str(document.pk),
+        )
+        self.assertEqual(
+            list(audit_rows.values_list("action", flat=True)),
+            [AuditLog.Action.CREATED],
+        )
+
         with patch.object(DocumentVersion, "save", side_effect=IntegrityError):
             with self.assertRaises(IntegrityError):
                 update_document(
-                    actor=self.editor, document_id=document.pk,
-                    title="Failed update", content="Should disappear",
+                    actor=self.editor,
+                    document_id=document.pk,
+                    title="Failed update",
+                    content="Should disappear",
                     status=Document.Status.PUBLISHED,
                 )
 
@@ -82,6 +93,10 @@ class DocumentServiceTests(TestCase):
         self.assertEqual(document.content, "Initial draft")
         self.assertEqual(document.status, Document.Status.DRAFT)
         self.assertEqual(document.versions.get().version_number, 1)
+        self.assertEqual(
+            list(audit_rows.values_list("action", flat=True)),
+            [AuditLog.Action.CREATED],
+        )
 
 
 @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locking")
