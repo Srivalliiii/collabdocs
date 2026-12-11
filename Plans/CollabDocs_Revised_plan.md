@@ -129,7 +129,7 @@ Start every feature branch from the latest `develop` before editing. Verify each
 | 1 | `feature/workspace-schema` · Teammate | **Merged via core schema** | Workspace model, admin, and initial migration integrated. The applied field differences are recorded in the handoff above. |
 | 2 | `feature/core-schema` · You | **Complete** | Added WorkspaceMember, Document, and DocumentVersion, with membership and version uniqueness. Reviewed the migration SQL and verified migrations on both the configured PostgreSQL database and a fresh PostgreSQL database. |
 | 3 | `feature/auth-rbac` · You | **Complete** | Shared permissions, queryset scope, and atomic Workspace creation service are available. The PostgreSQL suite covers roles across workspaces, inactive workspace restrictions, staff isolation, and rollback. The teammate’s Workspace APIs still need to wire in these interfaces. |
-| 4 | `feature/membership` · You | Pending | Implement GET and POST membership routes. Verify role validation, isolation, and `409` on duplicate memberships, including concurrent inserts. |
+| 4 | `feature/membership` · You | **Complete** | GET and POST membership routes enforce workspace scope and role rules. PostgreSQL tests verify that duplicate and concurrent inserts return `409`. |
 | 5 | `feature/audit-signals` · You | Pending | Register a synchronous Document `post_save` receiver. Record created or updated with the document creator as audit actor and verify rollback on failure. |
 | 6 | `feature/document-lifecycle` · You | Pending | Implement document creation, update, and ordered version history. Lock before allocating the next snapshot, verify immutability and rollback, and test concurrency in PostgreSQL. |
 | 7 | `feature/audit-api` · Teammate | Pending | Add read-only audit queries with actor and date filters. Verify workspace scoping and both document events in Postman. |
@@ -178,15 +178,11 @@ def get_queryset(self):
 
 **Branch:** `feature/membership`
 
-| Sequence | Task |
-|---:|---|
-| 1 | Create membership serializers |
-| 2 | Implement member creation API |
-| 3 | Implement member listing API |
-| 4 | Validate role assignment |
-| 5 | Prevent duplicate memberships |
-| 6 | Restrict administrative operations |
-| 7 | Test membership APIs |
+**Status:** Complete. Both routes are available at `/api/workspaces/{workspace_id}/members/`.
+
+- GET returns `200` for workspace members in all three roles. Each result includes the membership ID, the user's ID and display name, their role, and when they joined.
+- POST accepts `{"user": "<user UUID>", "role": "editor"}` and returns `201` for a workspace admin. Invalid users and roles return `400`. Duplicate memberships return `409`, and the original role stays in place.
+- Unauthenticated requests return `401`. Users outside the workspace receive `404`. Editors and viewers receive `403` on POST, as do admins attempting to add a member to an inactive workspace.
 
 ## Phase 5 — Document lifecycle
 

@@ -20,6 +20,7 @@ from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView
 
 from users.views import UserViewSet
+from workspaces.membership_views import WorkspaceMembershipView
 
 router = DefaultRouter(use_regex_path=False)
 router.include_format_suffixes = False
@@ -29,4 +30,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path("api/", include(router.urls)),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path(
+        "api/workspaces/<uuid:workspace_id>/members/",
+        WorkspaceMembershipView.as_view(),
+        name="workspace-members",
+    ),
 ]
