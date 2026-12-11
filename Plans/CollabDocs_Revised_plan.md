@@ -115,7 +115,7 @@ Merge the User model and WorkspaceMember dependencies incrementally rather than 
 ### First handoff — User and AuditLog schema
 
 - Start from the current integration branch, `develop`. This checkout uses root-level Django apps. Run `uv sync --locked`, `uv run python manage.py check`, and `uv run python manage.py migrate` against your local database. Use a fresh database if the old built-in Django User migrations were already applied.
-- The shared user model is `users.User`. Reference it with `settings.AUTH_USER_MODEL` in foreign keys. Workspace was merged from `feature/workspace-schema` through `feature/core-schema`. The applied schema preserves a 120-character name, `PROTECT` for owner deletion, and an optional description. The Overview specifies 255 characters and `CASCADE`. Confirm those assignment expectations before making any follow-up schema change.
+- The shared user model is `users.User`. Reference it with `settings.AUTH_USER_MODEL` in foreign keys. Workspace migration `0002` brings the name limit to 255 characters and the owner deletion behavior to `CASCADE`, as specified in the Overview. It builds on the existing `0001`, which includes workspace membership.
 - `POST /api/users/` takes `first_name`, `last_name`, `email`, `phone`, and `password`. Use email and password as Basic Auth credentials in local Postman. Use HTTPS when sending Basic Auth credentials over a network. `GET /api/users/{id}/` is available to the account owner and Django staff. Use the authenticated `request.user` as the acting identity.
 - `audit_logs.AuditLog` stores the actor, action, model name, object ID, and timestamp. The retrieval endpoint also needs an agreed access policy and document-to-workspace scope. The schema is available now so the teammate can prepare the serializer and filter contract.
 - WorkspaceMember, Document, the shared role permissions, and the atomic workspace creation service are ready for the teammate’s Workspace, Comment, and Tag endpoints.
@@ -126,14 +126,14 @@ Start every feature branch from the latest `develop` before editing. Verify each
 
 | Merge order | Branch and owner | Status | Deliverable and exit check |
 |---|---|---|---|
-| 1 | `feature/workspace-schema` · Teammate | **Merged via core schema** | Workspace model, admin, and initial migration integrated. The applied field differences are recorded in the handoff above. |
+| 1 | `feature/workspace-schema` · Teammate | **Complete** | Workspace model and admin integrated. The Workspace API branch adds the follow-up migration to align the fields with the Overview. |
 | 2 | `feature/core-schema` · You | **Complete** | Added WorkspaceMember, Document, and DocumentVersion, with membership and version uniqueness. Reviewed the migration SQL and verified migrations on both the configured PostgreSQL database and a fresh PostgreSQL database. |
-| 3 | `feature/auth-rbac` · You | **Complete** | Shared permissions, queryset scope, and atomic Workspace creation service are available. The PostgreSQL suite covers roles across workspaces, inactive workspace restrictions, staff isolation, and rollback. The teammate’s Workspace APIs still need to wire in these interfaces. |
+| 3 | `feature/auth-rbac` · You | **Complete** | Shared permissions, queryset scope, and atomic Workspace creation service are in use by the Workspace APIs. The PostgreSQL suite covers roles across workspaces, inactive workspace restrictions, staff isolation, and rollback. |
 | 4 | `feature/membership` · You | **Complete** | GET and POST membership routes enforce workspace scope and role rules. PostgreSQL tests verify that duplicate and concurrent inserts return `409`. |
 | 5 | `feature/audit-signals` · You | Pending | Register a synchronous Document `post_save` receiver. Record created or updated with the document creator as audit actor and verify rollback on failure. |
-| 6 | `feature/document-lifecycle` · You | Pending | Implement document creation, update, and ordered version history. Lock before allocating the next snapshot, verify immutability and rollback, and test concurrency in PostgreSQL. |
+| 6 | `feature/document-lifecycle` · Teammate | **Complete for testing** | Creation, update, and ordered version history are available. Version allocation locks the document. Snapshot rollback and concurrency are covered by PostgreSQL tests. Audit events still depend on the pending signal. |
 | 7 | `feature/audit-api` · Teammate | Pending | Add read-only audit queries with actor and date filters. Verify workspace scoping and both document events in Postman. |
-| 8 | `feature/document-queries` · You | Pending | Add workspace-scoped document filters, title search, and statistics. Verify counts with multiple versions and comments. |
+| 8 | `feature/document-queries` · You | Partial | Document listing, workspace and status filters, and title search are available. Document statistics and their count verification are pending. |
 
 #### Workspace role policy
 
@@ -153,7 +153,7 @@ Start every feature branch from the latest `develop` before editing. Verify each
 
 **Branch:** `feature/auth-rbac`
 
-**Status:** Complete. User APIs and authentication were implemented in the first handoff. Shared workspace authorization and the creation service are implemented and tested. Workspace endpoint integration remains with the teammate.
+**Status:** Complete. User APIs and authentication were implemented in the first handoff. The Workspace APIs use the shared authorization and creation service.
 
 Use these interfaces when implementing the workspace and collaboration APIs.
 
@@ -324,6 +324,8 @@ You should review this model immediately because the Document and WorkspaceMembe
 ## Phase 3 — Workspace APIs
 
 **Branch:** `feature/workspace-api`
+
+**Status:** Complete for workspace create and detail. Authenticated users can create workspaces, and members can retrieve them. Workspace summary is tracked separately.
 
 | Sequence | Task | Difficulty |
 |---:|---|---|

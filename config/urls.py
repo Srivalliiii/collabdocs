@@ -19,6 +19,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView
 
+from documents.views import DocumentViewSet
 from users.views import UserViewSet
 from workspaces.membership_views import WorkspaceMembershipView
 from workspaces.views import WorkspaceViewSet
@@ -27,6 +28,7 @@ router = DefaultRouter(use_regex_path=False)
 router.include_format_suffixes = False
 router.register("users", UserViewSet, basename="user")
 router.register("workspaces", WorkspaceViewSet, basename="workspace")
+router.register("documents", DocumentViewSet, basename="document")
 
 urlpatterns = [
     path('admin/', admin.site.urls),
