@@ -9,6 +9,7 @@ from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
+from audit_logs.models import AuditLog
 from workspaces.models import WorkspaceMember
 from workspaces.services import create_workspace
 
@@ -47,6 +48,7 @@ class DocumentServiceTests(TestCase):
 
         self.assertFalse(Document.objects.exists())
         self.assertFalse(DocumentVersion.objects.exists())
+        self.assertFalse(AuditLog.objects.exists())
 
     def test_update_appends_snapshot_and_preserves_original(self):
         document = self.create_draft()
@@ -66,14 +68,50 @@ class DocumentServiceTests(TestCase):
             )),
             [(1, "Initial draft", self.owner.pk), (2, "Revised draft", self.editor.pk)],
         )
+        self.assertCountEqual(
+            AuditLog.objects.filter(model_name="Document", object_id=str(document.pk))
+            .values_list("action", "actor_id"),
+            [
+                (AuditLog.Action.CREATED, self.owner.pk),
+                (AuditLog.Action.UPDATED, self.owner.pk),
+            ],
+        )
+
+    def test_audit_failure_rolls_back_document_writes(self):
+        document = self.create_draft()
+        with patch.object(AuditLog, "save", side_effect=IntegrityError):
+            with self.assertRaises(IntegrityError):
+                self.create_draft()
+            with self.assertRaises(IntegrityError):
+                update_document(
+                    actor=self.editor, document_id=document.pk, title="Failed update", content="New"
+                )
+
+        document.refresh_from_db()
+        self.assertEqual(document.title, "Design")
+        self.assertEqual(document.content, "Initial draft")
+        self.assertEqual(Document.objects.count(), 1)
+        self.assertEqual(DocumentVersion.objects.count(), 1)
+        self.assertEqual(AuditLog.objects.get().action, AuditLog.Action.CREATED)
 
     def test_update_rolls_back_if_snapshot_fails(self):
         document = self.create_draft()
+        audit_rows = AuditLog.objects.filter(
+            model_name="Document",
+            object_id=str(document.pk),
+        )
+        self.assertEqual(
+            list(audit_rows.values_list("action", flat=True)),
+            [AuditLog.Action.CREATED],
+        )
+
         with patch.object(DocumentVersion, "save", side_effect=IntegrityError):
             with self.assertRaises(IntegrityError):
                 update_document(
-                    actor=self.editor, document_id=document.pk,
-                    title="Failed update", content="Should disappear",
+                    actor=self.editor,
+                    document_id=document.pk,
+                    title="Failed update",
+                    content="Should disappear",
                     status=Document.Status.PUBLISHED,
                 )
 
@@ -82,6 +120,10 @@ class DocumentServiceTests(TestCase):
         self.assertEqual(document.content, "Initial draft")
         self.assertEqual(document.status, Document.Status.DRAFT)
         self.assertEqual(document.versions.get().version_number, 1)
+        self.assertEqual(
+            list(audit_rows.values_list("action", flat=True)),
+            [AuditLog.Action.CREATED],
+        )
 
 
 @skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locking")

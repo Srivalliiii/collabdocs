@@ -130,8 +130,8 @@ Start every feature branch from the latest `develop` before editing. Verify each
 | 2 | `feature/core-schema` · You | **Complete** | Added WorkspaceMember, Document, and DocumentVersion, with membership and version uniqueness. Reviewed the migration SQL and verified migrations on both the configured PostgreSQL database and a fresh PostgreSQL database. |
 | 3 | `feature/auth-rbac` · You | **Complete** | Shared permissions, queryset scope, and atomic Workspace creation service are in use by the Workspace APIs. The PostgreSQL suite covers roles across workspaces, inactive workspace restrictions, staff isolation, and rollback. |
 | 4 | `feature/membership` · You | **Complete** | GET and POST membership routes enforce workspace scope and role rules. PostgreSQL tests verify that duplicate and concurrent inserts return `409`. |
-| 5 | `feature/audit-signals` · You | Pending | Register a synchronous Document `post_save` receiver. Record created or updated with the document creator as audit actor and verify rollback on failure. |
-| 6 | `feature/document-lifecycle` · Teammate | **Complete for testing** | Creation, update, and ordered version history are available. Version allocation locks the document. Snapshot rollback and concurrency are covered by PostgreSQL tests. Audit events still depend on the pending signal. |
+| 5 | `feature/audit-signals` · You | **Complete** | A synchronous Document `post_save` receiver records creation and update events. Tests cover both successful events and rollback when saving the audit or snapshot fails. |
+| 6 | `feature/document-lifecycle` · Teammate | **Complete for testing** | Creation, update, and ordered version history are available. Document saves, audit events, and snapshots share one transaction. PostgreSQL tests cover rollback and version allocation under concurrency. |
 | 7 | `feature/audit-api` · Teammate | Pending | Add read-only audit queries with actor and date filters. Verify workspace scoping and both document events in Postman. |
 | 8 | `feature/document-queries` · You | Partial | Document listing, workspace and status filters, and title search are available. Document statistics and their count verification are pending. |
 
@@ -224,7 +224,7 @@ Your teammate will implement the API for retrieving these records, not the mecha
 
 ### Checking audit records now and after the API ships
 
-The current database has the `AuditLog` table. The Document signal and retrieval API have yet to be implemented, so creating a user does not add a row.
+The `AuditLog` table records events from Document saves. Creating a user does not add an audit row. The audit retrieval API is still pending.
 
 ```bash
 uv run python manage.py shell -c 'from audit_logs.models import AuditLog; print("Total:", AuditLog.objects.count()); print(list(AuditLog.objects.order_by("-timestamp").values("timestamp", "action", "model_name", "object_id", "actor_id")[:10]))'
