@@ -1,5 +1,7 @@
 from base64 import b64encode
 
+from django.contrib.auth.models import Permission
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
@@ -61,3 +63,49 @@ class UserAPITests(APITestCase):
         response = self.client.post(url, weak_password, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertIn("password", response.data)
+
+
+class UserAdminTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(
+            email="admin@example.com", first_name="Asha", last_name="Shah", phone="+919000000003"
+        )
+        cls.staff = User.objects.create_user(
+            email="staff@example.com", first_name="Dev", last_name="Shah",
+            phone="+919000000004", is_staff=True,
+        )
+
+    def test_superuser_can_create_and_open_an_account(self):
+        self.client.force_login(self.admin)
+        password = "green-satellite-47!"
+        response = self.client.post(reverse("admin:users_user_add"), {
+            "email": "New.User@Example.com",
+            "first_name": "New",
+            "last_name": "User",
+            "phone": "+919000000005",
+            "password1": password,
+            "password2": password,
+        })
+        self.assertEqual(response.status_code, 302)
+
+        user = User.objects.get(email="new.user@example.com")
+        self.assertTrue(user.check_password(password))
+        page = self.client.get(reverse("admin:users_user_change", args=[user.pk]))
+        self.assertContains(page, user.email)
+        self.assertNotContains(page, password)
+
+    def test_staff_with_user_permissions_cannot_open_account_admin(self):
+        permissions = Permission.objects.filter(
+            content_type__app_label="users", content_type__model="user"
+        )
+        self.staff.user_permissions.add(*permissions)
+        self.client.force_login(self.staff)
+        for url in (
+            reverse("admin:users_user_changelist"),
+            reverse("admin:users_user_add"),
+            reverse("admin:users_user_change", args=[self.staff.pk]),
+            reverse("admin:users_user_delete", args=[self.staff.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 403)
