@@ -34,3 +34,10 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
         model = DocumentVersion
         fields = ("id", "content", "version_number", "saved_by", "saved_at")
         read_only_fields = fields
+class DocumentListParamsSerializer(serializers.Serializer):
+    workspace = serializers.UUIDField(required=False)
+    status = serializers.ChoiceField(
+        choices=Document._meta.get_field("status").choices,
+        required=False,
+    )
+    search = serializers.CharField(required=False, allow_blank=True)

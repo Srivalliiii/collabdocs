@@ -2,6 +2,7 @@ from django.http import Http404
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from .serializers import DocumentListParamsSerializer, DocumentSerializer, DocumentUpdateSerializer, DocumentVersionSerializer
 
 from common.permissions import CanEditWorkspace, IsWorkspaceMember, scope_to_workspaces
 
@@ -16,9 +17,26 @@ class DocumentViewSet(mixins.ListModelMixin,mixins.CreateModelMixin, mixins.Upda
     permission_classes = (CanEditWorkspace,)
 
     def get_queryset(self):
-        return scope_to_workspaces(
-            Document.objects.select_related("workspace"), self.request.user
+        queryset = scope_to_workspaces(
+            Document.objects.select_related("workspace"),
+            self.request.user,
         )
+
+        if self.action != "list":
+            return queryset
+
+        params = DocumentListParamsSerializer(data=self.request.query_params)
+        params.is_valid(raise_exception=True)
+        filters = params.validated_data
+
+        if "workspace" in filters:
+            queryset = queryset.filter(workspace_id=filters["workspace"])
+        if "status" in filters:
+            queryset = queryset.filter(status=filters["status"])
+        if filters.get("search"):
+            queryset = queryset.filter(title__icontains=filters["search"])
+
+        return queryset.order_by("-updated_at", "pk")
 
     def get_serializer_class(self):
         if self.action == "update":
