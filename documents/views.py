@@ -9,7 +9,7 @@ from .models import Document
 from .serializers import DocumentSerializer, DocumentUpdateSerializer, DocumentVersionSerializer
 
 
-class DocumentViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
+class DocumentViewSet(mixins.ListModelMixin,mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
     http_method_names = ("get", "post", "put", "head", "options")
     lookup_value_converter = "uuid"
     serializer_class = DocumentSerializer
@@ -45,3 +45,8 @@ class DocumentViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets
         document = self.get_object()
         versions = document.versions.order_by("version_number")
         return Response(self.get_serializer(versions, many=True).data)
+    
+    def get_permissions(self):
+        if self.action == "list":
+            return [IsWorkspaceMember()]
+        return super().get_permissions()
