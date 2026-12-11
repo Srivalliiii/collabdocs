@@ -36,6 +36,12 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class DocumentStatsSerializer(serializers.Serializer):
+    version_count = serializers.IntegerField(read_only=True)
+    comment_count = serializers.IntegerField(read_only=True)
+    contributor_count = serializers.IntegerField(read_only=True)
+
+
 class DocumentListParamsSerializer(serializers.Serializer):
     workspace = serializers.UUIDField(required=False)
     status = serializers.ChoiceField(

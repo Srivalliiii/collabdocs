@@ -133,7 +133,7 @@ Start every feature branch from the latest `develop` before editing. Verify each
 | 5 | `feature/audit-signals` · You | **Complete** | A synchronous Document `post_save` receiver records creation and update events. Tests cover both successful events and rollback when saving the audit or snapshot fails. |
 | 6 | `feature/document-lifecycle` · Teammate | **Complete for testing** | Creation, update, and ordered version history are available. Document saves, audit events, and snapshots share one transaction. PostgreSQL tests cover rollback and version allocation under concurrency. |
 | 7 | `feature/audit-api` · Teammate | Pending | Add read-only audit queries with actor and date filters. Verify workspace scoping and both document events in Postman. |
-| 8 | `feature/document-queries` · You | Partial | Document listing, workspace and status filters, and title search are available. Document statistics and their count verification are pending. |
+| 8 | `feature/document-queries` · You | **Stats complete** | Listing, workspace and status filters, title search, and document statistics are available. Tag filtering still depends on tag management. |
 
 #### Workspace role policy
 
@@ -237,6 +237,8 @@ Once both branches are merged, create a document as a workspace admin and update
 ## Phase 7 — Advanced queries and optimization
 
 **Branch:** `feature/document-queries`
+
+**Document stats:** `GET /api/documents/{id}/stats/` returns `version_count`, `comment_count` (including replies), and `contributor_count` (distinct non-null version savers). It is available to workspace members. The Comment schema and first migration are ready for the comment API.
 
 | Sequence | Task |
 |---:|---|
@@ -361,7 +363,7 @@ Your teammate should not independently implement the logic that creates a worksp
 | 12 | Test using Postman | Easy |
 | 13 | Create pull request | Easy |
 
-**Dependency:** Your Document model and shared RBAC implementation.
+**Dependency:** The Document model, shared RBAC, and Comment schema are already available. Start with the comment serializer and endpoints on `feature/comments`.
 
 ## Phase 5 — Tag management
 

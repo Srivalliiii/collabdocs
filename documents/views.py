@@ -1,15 +1,19 @@
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from comments.models import Comment
 from common.permissions import CanEditWorkspace, IsWorkspaceMember, scope_to_workspaces
 
 from .models import Document
 from .serializers import (
     DocumentListParamsSerializer,
     DocumentSerializer,
+    DocumentStatsSerializer,
     DocumentUpdateSerializer,
     DocumentVersionSerializer,
 )
@@ -32,6 +36,20 @@ class DocumentViewSet(
             Document.objects.select_related("workspace"),
             self.request.user,
         )
+
+        if self.action == "stats":
+            # Count comments separately in SQL so comments and versions cannot multiply each other.
+            comment_counts = (
+                Comment.objects.filter(document_id=OuterRef("pk"))
+                .values("document_id")
+                .annotate(total=Count("pk"))
+                .values("total")
+            )
+            return queryset.annotate(
+                version_count=Count("versions"),
+                comment_count=Coalesce(Subquery(comment_counts), 0),
+                contributor_count=Count("versions__saved_by_id", distinct=True),
+            )
 
         if self.action != "list":
             return queryset
@@ -74,6 +92,15 @@ class DocumentViewSet(
         document = self.get_object()
         versions = document.versions.order_by("version_number")
         return Response(self.get_serializer(versions, many=True).data)
+
+    @action(
+        detail=True,
+        methods=["get"],
+        permission_classes=[IsWorkspaceMember],
+        serializer_class=DocumentStatsSerializer,
+    )
+    def stats(self, request, **kwargs):
+        return Response(self.get_serializer(self.get_object()).data)
 
     def get_permissions(self):
         if self.action == "list":
