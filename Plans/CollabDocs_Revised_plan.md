@@ -131,9 +131,9 @@ Start every feature branch from the latest `develop` before editing. Verify each
 | 3 | `feature/auth-rbac` · You | **Complete** | Shared permissions, queryset scope, and atomic Workspace creation service are in use by the Workspace APIs. The PostgreSQL suite covers roles across workspaces, inactive workspace restrictions, staff isolation, and rollback. |
 | 4 | `feature/membership` · You | **Complete** | GET and POST membership routes enforce workspace scope and role rules. PostgreSQL tests verify that duplicate and concurrent inserts return `409`. |
 | 5 | `feature/audit-signals` · You | **Complete** | A synchronous Document `post_save` receiver records creation and update events. Tests cover both successful events and rollback when saving the audit or snapshot fails. |
-| 6 | `feature/document-lifecycle` · Teammate | **Complete for testing** | Creation, update, and ordered version history are available. Document saves, audit events, and snapshots share one transaction. PostgreSQL tests cover rollback and version allocation under concurrency. |
+| 6 | `feature/document-lifecycle` · Teammate | **Complete** | Creation, update, and ordered version history are available. Document saves, audit events, and snapshots share one transaction. PostgreSQL tests cover rollback and version allocation under concurrency. |
 | 7 | `feature/audit-api` · Teammate | Pending | Add read-only audit queries with actor and date filters. Verify workspace scoping and both document events in Postman. |
-| 8 | `feature/document-queries` · You | **Stats complete** | Listing, workspace and status filters, title search, and document statistics are available. Tag filtering still depends on tag management. |
+| 8 | `feature/document-queries` · You | **Implemented** | Listing, workspace, status and tag filters, title search, and document statistics are available. |
 
 #### Workspace role policy
 
@@ -188,6 +188,8 @@ def get_queryset(self):
 
 **Branch:** `feature/document-lifecycle`
 
+**Status:** Complete. Document POST and PUT save the audit event and version snapshot in the same transaction. Workspace members can read version history in ascending version order.
+
 | Sequence | Task |
 |---:|---|
 | 1 | Implement Document serializers |
@@ -201,8 +203,6 @@ def get_queryset(self):
 | 9 | Handle transaction rollback |
 | 10 | Integrate document permissions |
 | 11 | Test concurrent document updates |
-
-This is the most technically complex part of the project.
 
 ## Phase 6 — Audit logging
 
@@ -239,6 +239,8 @@ Once both branches are merged, create a document as a workspace admin and update
 **Branch:** `feature/document-queries`
 
 **Document stats:** `GET /api/documents/{id}/stats/` returns `version_count`, `comment_count` (including replies), and `contributor_count` (distinct non-null version savers). It is available to workspace members. The Comment schema and first migration are ready for the comment API.
+
+**Tag filtering:** Use `GET /api/documents/?tag=python`. Repeat `tag` or `search` to match any value in that group. Workspace, status, tag, and title filters combine with AND.
 
 | Sequence | Task |
 |---:|---|
@@ -369,6 +371,8 @@ Your teammate should not independently implement the logic that creates a worksp
 
 **Branch:** `feature/tags`
 
+**Status:** Implemented and covered by API tests. Apply the Tag migration before testing in Postman. Authenticated users can create a tag through `POST /api/tags/`. Workspace admins and editors can attach it through `POST /api/documents/{id}/tags/` using `{"tag_ids": ["<tag UUID>"]}`.
+
 | Sequence | Task | Difficulty |
 |---:|---|---|
 | 1 | Implement Tag model | Easy |
@@ -382,7 +386,7 @@ Your teammate should not independently implement the logic that creates a worksp
 | 9 | Test APIs | Easy |
 | 10 | Create pull request | Easy |
 
-Agree on the Tag–Document relationship before generating the migrations, so both developers do not modify `documents/models.py` simultaneously.
+The many-to-many relationship is defined on `tags.Tag`. Attaching tags leaves document version history unchanged.
 
 ## Phase 6 — Audit log retrieval
 

@@ -20,6 +20,7 @@ from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView
 
 from documents.views import DocumentViewSet
+from tags.views import TagViewSet
 from users.views import UserViewSet
 from workspaces.membership_views import WorkspaceMembershipView
 from workspaces.views import WorkspaceViewSet
@@ -29,6 +30,7 @@ router.include_format_suffixes = False
 router.register("users", UserViewSet, basename="user")
 router.register("workspaces", WorkspaceViewSet, basename="workspace")
 router.register("documents", DocumentViewSet, basename="document")
+router.register("tags", TagViewSet, basename="tag")
 
 urlpatterns = [
     path('admin/', admin.site.urls),

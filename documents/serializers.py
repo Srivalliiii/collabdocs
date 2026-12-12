@@ -48,4 +48,5 @@ class DocumentListParamsSerializer(serializers.Serializer):
         choices=Document._meta.get_field("status").choices,
         required=False,
     )
-    search = serializers.CharField(required=False, allow_blank=True)
+    tag = serializers.ListField(child=serializers.CharField(max_length=100), required=False)
+    search = serializers.ListField(child=serializers.CharField(allow_blank=True), required=False)

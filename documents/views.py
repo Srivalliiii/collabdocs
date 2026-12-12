@@ -1,4 +1,4 @@
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from drf_spectacular.utils import extend_schema, extend_schema_view
@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from comments.models import Comment
 from common.permissions import CanEditWorkspace, IsWorkspaceMember, scope_to_workspaces
+from tags.serializers import DocumentTagSerializer
 
 from .models import Document
 from .serializers import (
@@ -62,10 +63,14 @@ class DocumentViewSet(
             queryset = queryset.filter(workspace_id=filters["workspace"])
         if "status" in filters:
             queryset = queryset.filter(status=filters["status"])
-        if filters.get("search"):
-            queryset = queryset.filter(title__icontains=filters["search"])
+        if filters.get("tag"):
+            queryset = queryset.filter(tags__name__in=filters["tag"]).distinct()
 
-        return queryset.order_by("-updated_at", "pk")
+        title_query = Q()
+        for term in filters.get("search", ()):
+            if term:
+                title_query |= Q(title__icontains=term)
+        return queryset.filter(title_query).order_by("-updated_at", "pk")
 
     def get_serializer_class(self):
         if self.action == "update":
@@ -101,6 +106,19 @@ class DocumentViewSet(
     )
     def stats(self, request, **kwargs):
         return Response(self.get_serializer(self.get_object()).data)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[CanEditWorkspace],
+        serializer_class=DocumentTagSerializer,
+    )
+    def tags(self, request, **kwargs):
+        document = self.get_object()
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        document.tags.add(*serializer.validated_data["tag_ids"])
+        return Response(serializer.data)
 
     def get_permissions(self):
         if self.action == "list":
