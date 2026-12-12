@@ -1,5 +1,5 @@
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import mixins, viewsets
+from rest_framework import viewsets
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
@@ -16,7 +16,8 @@ from .serializers import CommentCreateSerializer, CommentListParamsSerializer, C
     ),
     create=extend_schema(request=CommentCreateSerializer, responses={201: CommentSerializer}),
 )
-class CommentViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
+class CommentViewSet(viewsets.ModelViewSet):
+    standard_actions = ("list", "create")
     queryset = Comment.objects.none()
     serializer_class = CommentSerializer
     permission_classes = (IsWorkspaceMember,)

@@ -1,10 +1,10 @@
 from django.urls import path
-from rest_framework.routers import SimpleRouter
+from common.routers import ResourceRouter
 
 from .membership_views import WorkspaceMembershipDetailView, WorkspaceMembershipView
 from .views import WorkspaceViewSet
 
-router = SimpleRouter(use_regex_path=False)
+router = ResourceRouter(use_regex_path=False)
 router.register("", WorkspaceViewSet, basename="workspace")
 
 urlpatterns = [

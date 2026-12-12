@@ -4,7 +4,7 @@ CollabDocs is a collaborative document management backend application built usin
 
 ## Project Status
 
-Under development.
+The backend implements all 17 assignment operations.
 
 ## Technology Stack
 
@@ -18,7 +18,7 @@ Under development.
 - Postman
 - Git and GitHub
 
-## Planned Features
+## Features
 
 - User authentication and management
 - Workspace creation and membership management
@@ -141,10 +141,8 @@ Base URL: http://127.0.0.1:8000/
 
 | Member | Responsibilities |
 |---|---|
-| Member 1 | User management, authentication and shared permissions |
-| Member 2 | Workspaces, memberships and role management |
-| Member 3 | Documents, versioning and document transactions |
-| Member 4 | Comments, tags, audit logs and custom middleware |
+| Dhrupal | Authentication, RBAC, membership, versioning, audit integrity and integration |
+| Srivalli | Workspace APIs, document lifecycle, collaboration features and Postman verification |
 
 ## Git Contribution Workflow
 
@@ -163,9 +161,11 @@ Avoid committing directly to the main branch.
 
 ## API Testing
 
-Postman will be used to test all REST API endpoints, including authentication, validation, permissions, transactions and error handling.
+Run `uv run python manage.py test` against PostgreSQL. Import [CollabDocs.postman_collection.json](CollabDocs.postman_collection.json), set a private local value for `demoPassword`, start the server, and run the six folders in order. Registration requests generate fresh accounts and subsequent requests reuse their IDs. Check the console for the method, path, status and elapsed time.
 
-The complete Postman collection will be added as development progresses.
+After the collection finishes, repeat document stats and workspace summary. Expect two versions, one contributor, two comments, one document and two members. The audit list should include a creation and an update for that document.
+
+For the 5–10 minute narrated demo, show Postman, the console request logs, an aggregation and the audit event after an update. Demonstrate rollback with `uv run python manage.py test documents.tests.test_lifecycle.DocumentServiceTests.test_update_rolls_back_if_snapshot_fails -v 2`. Add the shareable video link here after recording.
 
 ## Security Guidelines
 
@@ -178,4 +178,4 @@ The complete Postman collection will be added as development progresses.
 
 ## Contributors
 
-Developed collaboratively by the four-member CollabDocs team.
+Developed collaboratively by the two-member CollabDocs team.

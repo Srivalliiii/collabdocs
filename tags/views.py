@@ -1,9 +1,10 @@
-from rest_framework import mixins, viewsets
+from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 
 from .serializers import TagSerializer
 
 
-class TagViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+class TagViewSet(viewsets.ModelViewSet):
+    standard_actions = ("create",)
     permission_classes = (IsAuthenticated,)
     serializer_class = TagSerializer

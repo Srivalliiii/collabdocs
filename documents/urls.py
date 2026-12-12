@@ -1,8 +1,8 @@
-from rest_framework.routers import SimpleRouter
+from common.routers import ResourceRouter
 
 from .views import DocumentViewSet
 
-router = SimpleRouter(use_regex_path=False)
+router = ResourceRouter(use_regex_path=False)
 router.register("", DocumentViewSet, basename="document")
 
 urlpatterns = router.urls

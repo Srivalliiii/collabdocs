@@ -30,7 +30,7 @@ class AuditLogViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
 
         # Audit IDs are text, while a cast of a UUID can include hyphens depending on the database.
         document_ids = (
-            Document.objects.filter(workspace_id__in=memberships.values("workspace_id"))
+            Document.objects.filter(workspace_id__in=memberships.values_list("workspace_id", flat=True))
             .annotate(audit_id=Replace(Cast("pk", CharField()), Value("-"), Value("")))
             .values("audit_id")
         )

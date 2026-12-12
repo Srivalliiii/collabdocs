@@ -42,6 +42,17 @@ class DocumentServiceTests(TestCase):
         self.assertEqual(version.content, document.content)
         self.assertEqual(version.saved_by, self.owner)
 
+    def test_partial_model_save_snapshots_persisted_content(self):
+        document = Document.objects.create(
+            workspace=self.workspace, title="Original", content="Stored", created_by=self.owner
+        )
+        document.title = "Renamed"
+        document.content = "Unsaved"
+        document.save(update_fields=["title"], saved_by=self.editor)
+        version = document.versions.get(version_number=2)
+        self.assertEqual(version.content, "Stored")
+        self.assertEqual(version.saved_by, self.editor)
+
     def test_create_rolls_back_if_snapshot_fails(self):
         with patch.object(DocumentVersion, "save", side_effect=IntegrityError):
             with self.assertRaises(IntegrityError):

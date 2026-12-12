@@ -36,7 +36,7 @@ class DocumentStatsTests(APITestCase):
                 DocumentVersion(
                     document=self.document, version_number=number, content="Snapshot", saved_by=saver
                 )
-                for number, saver in enumerate((self.owner, self.owner, self.editor, None), start=1)
+                for number, saver in enumerate((self.owner, self.editor, None), start=2)
             ]
         )
         comment = Comment.objects.create(
@@ -56,12 +56,12 @@ class DocumentStatsTests(APITestCase):
             response.json(), {"version_count": 4, "comment_count": 2, "contributor_count": 2}
         )
 
-    def test_empty_stats_are_zero(self):
+    def test_new_document_counts_its_initial_snapshot(self):
         self.client.force_authenticate(self.owner)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            response.json(), {"version_count": 0, "comment_count": 0, "contributor_count": 0}
+            response.json(), {"version_count": 1, "comment_count": 0, "contributor_count": 1}
         )
 
     def test_stats_do_not_expose_other_workspaces(self):

@@ -1,5 +1,5 @@
 from django.db.models import Count
-from rest_framework import mixins, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -16,12 +16,8 @@ from .serializers import (
 from .services import create_workspace
 
 
-class WorkspaceViewSet(
-    mixins.CreateModelMixin,
-    mixins.RetrieveModelMixin,
-    mixins.UpdateModelMixin,
-    viewsets.GenericViewSet,
-):
+class WorkspaceViewSet(viewsets.ModelViewSet):
+    standard_actions = ("create", "retrieve", "partial_update")
     http_method_names = ("get", "post", "patch", "head", "options")
     lookup_value_converter = "uuid"
     serializer_class = WorkspaceSerializer

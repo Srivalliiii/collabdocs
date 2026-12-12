@@ -2,7 +2,7 @@ from django.db.models import Count, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from drf_spectacular.utils import extend_schema, extend_schema_view
-from rest_framework import mixins, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -22,12 +22,8 @@ from .serializers import (
 
 
 @extend_schema_view(list=extend_schema(parameters=[DocumentListParamsSerializer]))
-class DocumentViewSet(
-    mixins.ListModelMixin,
-    mixins.CreateModelMixin,
-    mixins.UpdateModelMixin,
-    viewsets.GenericViewSet,
-):
+class DocumentViewSet(viewsets.ModelViewSet):
+    standard_actions = ("list", "create", "update")
     http_method_names = ("get", "post", "put", "head", "options")
     lookup_value_converter = "uuid"
     serializer_class = DocumentSerializer

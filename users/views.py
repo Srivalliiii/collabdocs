@@ -1,16 +1,12 @@
-from rest_framework import mixins, viewsets
+from rest_framework import viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
 
 from .models import User
 from .serializers import UserProfileSerializer, UserSerializer
 
 
-class UserViewSet(
-    mixins.CreateModelMixin,
-    mixins.RetrieveModelMixin,
-    mixins.UpdateModelMixin,
-    viewsets.GenericViewSet,
-):
+class UserViewSet(viewsets.ModelViewSet):
+    standard_actions = ("create", "retrieve", "partial_update")
     http_method_names = ("get", "post", "patch", "head", "options")
     serializer_class = UserSerializer
     lookup_value_converter = "uuid"

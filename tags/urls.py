@@ -1,8 +1,8 @@
-from rest_framework.routers import SimpleRouter
+from common.routers import ResourceRouter
 
 from .views import TagViewSet
 
-router = SimpleRouter(use_regex_path=False)
+router = ResourceRouter(use_regex_path=False)
 router.register("", TagViewSet, basename="tag")
 
 urlpatterns = router.urls

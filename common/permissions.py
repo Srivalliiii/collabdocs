@@ -13,7 +13,7 @@ def scope_to_workspaces(queryset, user, *, workspace_lookup="workspace_id", role
     memberships = workspace_memberships(user)
     if roles is not None:
         memberships = memberships.filter(role__in=roles)
-    return queryset.filter(**{f"{workspace_lookup}__in": memberships.values("workspace_id")})
+    return queryset.filter(**{f"{workspace_lookup}__in": memberships.values_list("workspace_id", flat=True)})
 
 
 class IsWorkspaceMember(BasePermission):
