@@ -12,6 +12,7 @@ from tags.serializers import DocumentTagSerializer
 
 from .models import Document
 from .serializers import (
+    DocumentCreateSerializer,
     DocumentListParamsSerializer,
     DocumentSerializer,
     DocumentStatsSerializer,
@@ -73,6 +74,8 @@ class DocumentViewSet(
         return queryset.filter(title_query).order_by("-updated_at", "pk")
 
     def get_serializer_class(self):
+        if self.action == "create":
+            return DocumentCreateSerializer
         if self.action == "update":
             return DocumentUpdateSerializer
         return super().get_serializer_class()

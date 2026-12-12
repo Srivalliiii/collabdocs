@@ -1,4 +1,8 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+
+from common.permissions import scope_to_workspaces
+from workspaces.models import Workspace
 
 from .models import Document, DocumentVersion
 from .services import create_document, update_document
@@ -15,6 +19,21 @@ class DocumentSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         return create_document(actor=self.context["request"].user, **validated_data)
+
+
+class ScopedWorkspaceField(serializers.PrimaryKeyRelatedField):
+    def to_internal_value(self, data):
+        workspace_id = self.pk_field.to_internal_value(data)
+        workspaces = scope_to_workspaces(
+            self.get_queryset(), self.context["request"].user, workspace_lookup="pk"
+        )
+        return get_object_or_404(workspaces, pk=workspace_id)
+
+
+class DocumentCreateSerializer(DocumentSerializer):
+    workspace = ScopedWorkspaceField(
+        queryset=Workspace.objects.all(), pk_field=serializers.UUIDField()
+    )
 
 
 class DocumentUpdateSerializer(DocumentSerializer):

@@ -48,13 +48,15 @@ collabdocs/
 ├── .gitignore
 ├── docker-compose.yml
 ├── manage.py
-├── requirements.txt
+├── pyproject.toml
+├── uv.lock
 └── README.md
 ```
 
 ## Prerequisites
 
-- Python
+- Python 3.14 or later
+- uv
 - Git
 - Docker Desktop
 - Postman
@@ -70,20 +72,13 @@ git clone <repository-url>
 cd collabdocs
 ```
 
-### 2. Create a virtual environment
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-```
-
-### 3. Install dependencies
+### 2. Install dependencies
 
 ```bash
-python -m pip install -r requirements.txt
+uv sync --locked
 ```
 
-### 4. Configure environment variables
+### 3. Configure environment variables
 
 Copy the environment configuration template:
 
@@ -94,14 +89,14 @@ Copy-Item .env.example .env
 Generate a Django secret key:
 
 ```bash
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
 Update the secret key and database password in your local `.env` file.
 
 Never commit the `.env` file to GitHub.
 
-### 5. Start PostgreSQL
+### 4. Start PostgreSQL
 
 Ensure Docker Desktop is running.
 
@@ -112,32 +107,32 @@ docker compose ps
 
 PostgreSQL runs on localhost port 5433 by default.
 
-### 6. Verify Django configuration
+### 5. Verify Django configuration
 
 ```bash
-python manage.py check
+uv run python manage.py check
 ```
 
-### 7. Verify database connectivity
+### 6. Verify database connectivity
 
 ```bash
-python manage.py shell -c "from django.db import connection; connection.ensure_connection(); print(connection.is_usable())"
+uv run python manage.py shell -c "from django.db import connection; connection.ensure_connection(); print(connection.is_usable())"
 ```
 
 Expected output: `True`
 
-### 8. Apply migrations
+### 7. Apply migrations
 
-Run migrations only after the custom User model and initial migrations have been implemented and integrated.
+Use a fresh local database if this project's built-in Django user migrations were applied before the custom User model was introduced.
 
 ```bash
-python manage.py migrate
+uv run python manage.py migrate
 ```
 
-### 9. Start the development server
+### 8. Start the development server
 
 ```bash
-python manage.py runserver
+uv run python manage.py runserver
 ```
 
 Base URL: http://127.0.0.1:8000/

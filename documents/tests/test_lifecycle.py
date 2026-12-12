@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest import skipUnless
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, connections
@@ -13,8 +14,8 @@ from audit_logs.models import AuditLog
 from workspaces.models import WorkspaceMember
 from workspaces.services import create_workspace
 
-from .models import Document, DocumentVersion
-from .services import create_document, update_document
+from ..models import Document, DocumentVersion
+from ..services import create_document, update_document
 
 
 def make_user(name, phone):
@@ -218,7 +219,15 @@ class DocumentAPITests(APITestCase):
     def test_outsider_cannot_access_document_or_create_in_workspace(self):
         self.client.force_authenticate(self.outsider)
         payload = {"title": "Design", "content": "Denied", "workspace": self.workspace.pk}
-        self.assertEqual(self.client.post(reverse("document-list"), payload, format="json").status_code, 403)
+        list_url = reverse("document-list")
+        out_of_scope = self.client.post(list_url, payload, format="json")
+        missing = self.client.post(list_url, {**payload, "workspace": uuid4()}, format="json")
+        self.assertEqual(out_of_scope.status_code, 404)
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(out_of_scope.json(), missing.json())
+        malformed = self.client.post(list_url, {**payload, "workspace": "invalid"}, format="json")
+        self.assertEqual(malformed.status_code, 400)
+        self.assertIn("workspace", malformed.data)
         self.assertEqual(
             self.client.put(reverse("document-detail", args=[self.document.pk]), payload, format="json").status_code,
             404,

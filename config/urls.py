@@ -1,44 +1,27 @@
-"""
-URL configuration for config project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.1/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
 from django.contrib import admin
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
 from drf_spectacular.views import SpectacularAPIView
+from rest_framework.routers import APIRootView
 
-from documents.views import DocumentViewSet
-from tags.views import TagViewSet
-from users.views import UserViewSet
-from workspaces.membership_views import WorkspaceMembershipView
-from workspaces.views import WorkspaceViewSet
-
-router = DefaultRouter(use_regex_path=False)
-router.include_format_suffixes = False
-router.register("users", UserViewSet, basename="user")
-router.register("workspaces", WorkspaceViewSet, basename="workspace")
-router.register("documents", DocumentViewSet, basename="document")
-router.register("tags", TagViewSet, basename="tag")
+api_root = APIRootView.as_view(
+    api_root_dict={
+        "users": "user-list",
+        "workspaces": "workspace-list",
+        "documents": "document-list",
+        "tags": "tag-list",
+        "comments": "comment-list",
+        "audit-logs": "audit-log-list",
+    }
+)
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-    path("api/", include(router.urls)),
+    path("admin/", admin.site.urls),
+    path("api/", api_root, name="api-root"),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path(
-        "api/workspaces/<uuid:workspace_id>/members/",
-        WorkspaceMembershipView.as_view(),
-        name="workspace-members",
-    ),
+    path("api/users/", include("users.urls")),
+    path("api/workspaces/", include("workspaces.urls")),
+    path("api/documents/", include("documents.urls")),
+    path("api/tags/", include("tags.urls")),
+    path("api/comments/", include("comments.urls")),
+    path("api/audit-logs/", include("audit_logs.urls")),
 ]

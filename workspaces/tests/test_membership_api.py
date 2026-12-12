@@ -9,9 +9,9 @@ from django.test import TransactionTestCase
 from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
-from .membership_serializers import WorkspaceMemberCreateSerializer
-from .models import WorkspaceMember
-from .services import create_workspace
+from ..membership_serializers import WorkspaceMemberCreateSerializer
+from ..models import WorkspaceMember
+from ..services import create_workspace
 
 User = get_user_model()
 

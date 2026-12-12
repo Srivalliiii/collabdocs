@@ -46,3 +46,25 @@ class UserSerializer(serializers.ModelSerializer):
             if errors:
                 raise serializers.ValidationError(errors)
             raise
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("id", "first_name", "last_name", "email", "phone", "created_at")
+        read_only_fields = ("id", "email", "created_at")
+
+    def update(self, instance, validated_data):
+        if not validated_data:
+            return instance
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        try:
+            with transaction.atomic():
+                instance.save(update_fields=validated_data)
+        except IntegrityError:
+            phone = validated_data.get("phone")
+            if phone is not None and User.objects.filter(phone=phone).exclude(pk=instance.pk).exists():
+                raise serializers.ValidationError({"phone": "A user with this phone already exists."})
+            raise
+        return instance

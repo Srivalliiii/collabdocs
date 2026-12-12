@@ -15,9 +15,9 @@ from common.permissions import (
 )
 from documents.models import Document
 
-from .models import Workspace, WorkspaceMember
-from .serializers import WorkspaceSerializer
-from .services import create_workspace
+from ..models import Workspace, WorkspaceMember
+from ..serializers import WorkspaceSerializer
+from ..services import create_workspace
 
 User = get_user_model()
 

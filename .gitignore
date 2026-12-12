@@ -7,6 +7,8 @@ env/
 .env
 .env.*
 !.env.example
+!.env.sample
+!.env.template
 
 # Python cache
 __pycache__/
@@ -36,3 +38,9 @@ htmlcov/
 # Operating system
 .DS_Store
 Thumbs.db
+
+.agents/
+
+AGENTS.md
+
+.codex/

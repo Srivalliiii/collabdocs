@@ -34,3 +34,22 @@ class WorkspaceMemberCreateSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         return WorkspaceMemberSerializer(instance, context=self.context).data
+
+
+class WorkspaceMemberRoleSerializer(WorkspaceMemberSerializer):
+    class Meta(WorkspaceMemberSerializer.Meta):
+        read_only_fields = ("id", "user", "joined_at")
+
+    def validate_role(self, role):
+        if (
+            self.instance.user_id == self.instance.workspace.owner_id
+            and role != WorkspaceMember.Role.ADMIN
+        ):
+            raise serializers.ValidationError("The workspace owner must remain an admin.")
+        return role
+
+    def update(self, instance, validated_data):
+        if "role" in validated_data:
+            instance.role = validated_data["role"]
+            instance.save(update_fields=["role"])
+        return instance

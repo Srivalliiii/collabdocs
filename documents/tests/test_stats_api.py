@@ -6,7 +6,7 @@ from comments.models import Comment
 from workspaces.models import WorkspaceMember
 from workspaces.services import create_workspace
 
-from .models import Document, DocumentVersion
+from ..models import Document, DocumentVersion
 
 User = get_user_model()
 

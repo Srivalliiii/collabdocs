@@ -64,6 +64,49 @@ class UserAPITests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("password", response.data)
 
+    def test_profile_patch_only_changes_profile_fields(self):
+        user = User.objects.create_user(**self.payload)
+        url = reverse("user-detail", args=[user.pk])
+        self.assertEqual(self.client.patch(url, {"first_name": "Updated"}, format="json").status_code, 401)
+        self.client.force_authenticate(user)
+        response = self.client.patch(
+            url,
+            {
+                "first_name": "Updated",
+                "phone": "+919000000099",
+                "email": "ignored@example.com",
+                "password": "ignored",
+                "is_staff": True,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertNotIn("password", response.data)
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Updated")
+        self.assertEqual(user.last_name, self.payload["last_name"])
+        self.assertEqual(user.phone, "+919000000099")
+        self.assertEqual(user.email, "asha@example.com")
+        self.assertTrue(user.check_password(self.payload["password"]))
+        self.assertFalse(user.is_staff)
+        self.assertEqual(self.client.put(url, {"first_name": "Full update"}, format="json").status_code, 405)
+
+    def test_profile_patch_rejects_other_accounts_and_duplicate_phones(self):
+        user = User.objects.create_user(**self.payload)
+        staff = User.objects.create_user(
+            email="staff@example.com", phone="+919000000002", is_staff=True
+        )
+        url = reverse("user-detail", args=[user.pk])
+        self.client.force_authenticate(staff)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.patch(url, {"first_name": "Denied"}, format="json").status_code, 404)
+        self.client.force_authenticate(user)
+        response = self.client.patch(url, {"phone": staff.phone}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("phone", response.data)
+        user.refresh_from_db()
+        self.assertEqual(user.phone, self.payload["phone"])
+
 
 class UserAdminTests(TestCase):
     @classmethod

@@ -21,3 +21,19 @@ class WorkspaceDetailSerializer(WorkspaceSerializer):
 
     class Meta(WorkspaceSerializer.Meta):
         fields = (*WorkspaceSerializer.Meta.fields, "member_count")
+
+
+class WorkspaceUpdateSerializer(WorkspaceDetailSerializer):
+    def update(self, instance, validated_data):
+        if not validated_data:
+            return instance
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        instance.save(update_fields=validated_data)
+        return instance
+
+
+class WorkspaceSummarySerializer(serializers.Serializer):
+    document_count = serializers.IntegerField(read_only=True)
+    member_count = serializers.IntegerField(read_only=True)
+    total_comments = serializers.IntegerField(read_only=True)

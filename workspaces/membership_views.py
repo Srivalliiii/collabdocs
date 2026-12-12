@@ -7,7 +7,11 @@ from rest_framework.permissions import SAFE_METHODS
 
 from common.permissions import IsWorkspaceAdmin, IsWorkspaceMember, scope_to_workspaces
 
-from .membership_serializers import WorkspaceMemberCreateSerializer, WorkspaceMemberSerializer
+from .membership_serializers import (
+    WorkspaceMemberCreateSerializer,
+    WorkspaceMemberRoleSerializer,
+    WorkspaceMemberSerializer,
+)
 from .models import Workspace, WorkspaceMember
 
 
@@ -60,3 +64,16 @@ class WorkspaceMembershipView(generics.ListCreateAPIView):
             if getattr(details, "constraint_name", None) == "unique_workspace_member":
                 raise MembershipConflict() from error
             raise
+
+
+class WorkspaceMembershipDetailView(generics.UpdateAPIView):
+    http_method_names = ("patch", "options")
+    lookup_url_kwarg = "membership_id"
+    serializer_class = WorkspaceMemberRoleSerializer
+    permission_classes = (IsWorkspaceAdmin,)
+
+    def get_queryset(self):
+        members = WorkspaceMember.objects.select_related("workspace", "user").filter(
+            workspace_id=self.kwargs.get("workspace_id")
+        )
+        return scope_to_workspaces(members, self.request.user)
